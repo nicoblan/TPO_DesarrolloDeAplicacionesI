@@ -1,0 +1,29 @@
+package com.subastasapp.data.repository
+
+import com.subastasapp.data.api.AuthApiService
+import com.subastasapp.data.api.UserApiService
+import com.subastasapp.data.model.request.*
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
+
+class AuthRepository(private val api: AuthApiService) {
+    suspend fun login(request: LoginRequest) = api.login(request)
+    
+    suspend fun register(request: RegisterRequest) = api.register(request)
+
+    suspend fun completeRegistration(request: CompleteRegistrationRequest) = api.completeRegistration(request)
+    suspend fun forgotPassword(request: ForgotPasswordRequest) = api.forgotPassword(request)
+    suspend fun verifyResetCode(request: VerifyCodeRequest) = api.verifyResetCode(request)
+    suspend fun resetPassword(request: ResetPasswordRequest) = api.resetPassword(request)
+    suspend fun resendResetCode(request: ForgotPasswordRequest) = api.resendResetCode(request)
+    
+    suspend fun logout() = api.logout()
+}
+
+class UserRepository(private val api: UserApiService) {
+    suspend fun getProfile() = api.getProfile()
+    suspend fun getMetrics() = api.getMetrics()
+    suspend fun getPaymentMethods() = api.getPaymentMethods()
+    suspend fun addPaymentMethod(request: PaymentMethodRequest) = api.addPaymentMethod(request)
+    suspend fun deletePaymentMethod(id: Int) = api.deletePaymentMethod(id)
+}
