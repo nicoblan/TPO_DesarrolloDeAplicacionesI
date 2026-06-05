@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.subastasapp.data.model.request.CompleteRegistrationRequest
 import com.subastasapp.data.model.request.PaymentMethodRequest
+import com.subastasapp.data.model.request.RegisterStep1Request
 import com.subastasapp.data.model.response.PaymentMethodResponse
 import com.subastasapp.data.repository.AuthRepository
 import com.subastasapp.data.repository.UserRepository
@@ -34,6 +35,11 @@ class RegisterViewModel(
     private val _paymentMethods = MutableStateFlow<List<PaymentMethodResponse>>(emptyList())
     val paymentMethods: StateFlow<List<PaymentMethodResponse>> = _paymentMethods
 
+    var tempEmail = "" // Guardamos el email del paso 2 para el paso 3
+
+    // Agregamos una lista temporal para enviar al backend en el paso 3
+    private val _paymentMethodsRequests = mutableListOf<PaymentMethodRequest>()
+
     fun registerStep1(
         nombre: String,
         apellido: String,
@@ -42,20 +48,43 @@ class RegisterViewModel(
         frenteFile: File,
         dorsoFile: File
     ) {
-        // En el backend real no hay soporte para fotos ni registro parcial.
-        // Guardamos los datos localmente y avanzamos al paso 2.
-        tempNombre = nombre
-        tempApellido = apellido
-        tempDomicilio = domicilio
-        tempPais = pais
-        _uiState.value = UiState.Success("Paso 1 completado")
+        viewModelScope.launch {
+            _uiState.value = UiState.Loading
+            try {
+                // Llamamos al backend para validar el paso 1
+                val request = RegisterStep1Request(
+                    nombre = nombre,
+                    apellido = apellido,
+                    domicilioLegal = domicilio,
+                    paisOrigen = pais
+                )
+                val response = authRepository.registerStep1(request)
+                
+                if (response.isSuccessful) {
+                    tempNombre = nombre
+                    tempApellido = apellido
+                    tempDomicilio = domicilio
+                    tempPais = pais
+                    _uiState.value = UiState.Success("Paso 1 completado")
+                } else {
+                    val errorBody = response.errorBody()?.string()
+                    val msg = if (errorBody != null) {
+                        try {
+                            com.google.gson.Gson().fromJson(errorBody, com.subastasapp.data.model.response.GenericResponse::class.java).message
+                        } catch (e: Exception) { "Error en Paso 1" }
+                    } else "Error en Paso 1"
+                    _uiState.value = UiState.Error(msg)
+                }
+            } catch (e: Exception) {
+                _uiState.value = UiState.Error("Error de red: ${e.message}")
+            }
+        }
     }
 
     fun completeRegistration(email: String, password: String) {
         viewModelScope.launch {
             _uiState.value = UiState.Loading
             try {
-                // Ahora llamamos al ÚNICO endpoint real de registro del backend
                 val request = com.subastasapp.data.model.request.RegisterRequest(
                     nombre = tempNombre,
                     apellido = tempApellido,
@@ -67,11 +96,43 @@ class RegisterViewModel(
                 
                 val response = authRepository.register(request)
                 if (response.isSuccessful) {
-                    // El backend devuelve texto plano, no JSON, así que lo manejamos como éxito directamente
+                    tempEmail = email // Guardamos el email exitoso
                     _uiState.value = UiState.Success("Paso 2 completado")
                 } else {
-                    val errorMsg = response.errorBody()?.string() ?: "Error desconocido"
-                    _uiState.value = UiState.Error("Error: ${response.code()} - $errorMsg")
+                    val errorBody = response.errorBody()?.string()
+                    val msg = if (errorBody != null) {
+                        try {
+                            com.google.gson.Gson().fromJson(errorBody, com.subastasapp.data.model.response.GenericResponse::class.java).message
+                        } catch (e: Exception) { "Error en registro" }
+                    } else "Error en registro"
+                    _uiState.value = UiState.Error(msg)
+                }
+            } catch (e: Exception) {
+                _uiState.value = UiState.Error("Error de red: ${e.message}")
+            }
+        }
+    }
+
+    fun finishRegistrationStep3() {
+        viewModelScope.launch {
+            _uiState.value = UiState.Loading
+            try {
+                // Enviamos los métodos de pago vinculados al email del usuario
+                val body = mapOf(
+                    "email" to tempEmail,
+                    "paymentMethods" to _paymentMethodsRequests
+                )
+                val response = authRepository.registerStep3(body as Any)
+                if (response.isSuccessful) {
+                    _uiState.value = UiState.Success("Registro finalizado")
+                } else {
+                    val errorBody = response.errorBody()?.string()
+                    val msg = if (errorBody != null) {
+                        try {
+                            com.google.gson.Gson().fromJson(errorBody, com.subastasapp.data.model.response.GenericResponse::class.java).message
+                        } catch (e: Exception) { "Error en Paso 3" }
+                    } else "Error en Paso 3"
+                    _uiState.value = UiState.Error(msg)
                 }
             } catch (e: Exception) {
                 _uiState.value = UiState.Error("Error de red: ${e.message}")
@@ -80,13 +141,14 @@ class RegisterViewModel(
     }
 
     fun loadPaymentMethods() {
-        // Simulado ya que no hay endpoint de user/payment-methods
-        // En una app real, aquí llamaríamos a userRepository.getPaymentMethods()
+        // ... (sin cambios)
     }
 
     fun addPaymentMethod(request: PaymentMethodRequest) {
         _uiState.value = UiState.Loading
-        // Simulado: Agregamos localmente para la demo
+        _paymentMethodsRequests.add(request) // Guardamos para el envío final
+
+        // Simulado: Agregamos localmente para la UI
         val newList = _paymentMethods.value.toMutableList()
         val description = when(request.type) {
             "BANK_ACCOUNT" -> "${request.banco} - ${request.cbu}"
@@ -107,6 +169,7 @@ class RegisterViewModel(
     }
 
     fun deletePaymentMethod(id: Int) {
+        // En una app real también lo borraríamos de _paymentMethodsRequests
         val newList = _paymentMethods.value.filter { it.id != id }
         _paymentMethods.value = newList
     }

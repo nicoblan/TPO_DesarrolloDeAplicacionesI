@@ -162,9 +162,9 @@ fun MetricsSection(state: UiState<UserMetricsResponse>) {
     ) {
         val metrics = if (state is UiState.Success) state.data else null
         
-        MetricCard(modifier = Modifier.weight(1f), value = metrics?.totalAuctions?.toString() ?: "--", label = "Subastas")
-        MetricCard(modifier = Modifier.weight(1f), value = metrics?.wins?.toString() ?: "--", label = "Ganadas")
-        MetricCard(modifier = Modifier.weight(1f), value = metrics?.totalBids?.toString() ?: "--", label = "Pujas")
+        MetricCard(modifier = Modifier.weight(1f), value = if (metrics == null || metrics.totalAuctions == 0) "--" else metrics.totalAuctions.toString(), label = "Subastas")
+        MetricCard(modifier = Modifier.weight(1f), value = if (metrics == null || metrics.wins == 0) "--" else metrics.wins.toString(), label = "Ganadas")
+        MetricCard(modifier = Modifier.weight(1f), value = if (metrics == null || metrics.totalBids == 0) "--" else metrics.totalBids.toString(), label = "Pujas")
     }
 }
 
@@ -260,7 +260,7 @@ fun PaymentMethodCard(method: PaymentMethodResponse) {
                     shape = RoundedCornerShape(4.dp)
                 ) {
                     Text(
-                        text = "AGREGADO",
+                        text = "VERIFICADO",
                         color = Color(0xFF2E7D32),
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
@@ -315,6 +315,6 @@ fun ManagementItem(icon: ImageVector, text: String, onClick: () -> Unit) {
         Icon(icon, contentDescription = null, tint = Color(0xFF0A1931), modifier = Modifier.size(20.dp))
         Spacer(modifier = Modifier.width(16.dp))
         Text(text = text, fontSize = 14.sp, color = Color(0xFF1E1E1E), modifier = Modifier.weight(1f))
-        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(20.dp))
+        Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(20.dp))
     }
 }

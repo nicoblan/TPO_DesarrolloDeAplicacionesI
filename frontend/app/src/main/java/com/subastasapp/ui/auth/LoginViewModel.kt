@@ -9,13 +9,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-sealed class UiState<out T> {
-    object Idle : UiState<Nothing>()
-    object Loading : UiState<Nothing>()
-    data class Success<T>(val data: T) : UiState<T>()
-    data class Error(val message: String) : UiState<Nothing>()
-}
-
 class LoginViewModel(
     private val repository: AuthRepository,
     private val tokenManager: TokenManager
@@ -37,10 +30,20 @@ class LoginViewModel(
                     } else {
                         _uiState.value = UiState.Error("Token nulo")
                     }
-                } else if (response.code() == 401) {
-                    _uiState.value = UiState.Error("Usuario o contraseña incorrectos")
                 } else {
-                    _uiState.value = UiState.Error("Error del servidor: ${response.code()}")
+                    val errorBody = response.errorBody()?.string()
+                    val errorMessage = if (errorBody != null) {
+                        try {
+                            // Intentamos parsear el JSON de GenericResponse
+                            val json = com.google.gson.Gson().fromJson(errorBody, com.subastasapp.data.model.response.GenericResponse::class.java)
+                            json.message
+                        } catch (e: Exception) {
+                            "Error del servidor: ${response.code()}"
+                        }
+                    } else {
+                        "Error desconocido"
+                    }
+                    _uiState.value = UiState.Error(errorMessage)
                 }
             } catch (e: Exception) {
                 _uiState.value = UiState.Error("Sin conexión a internet")

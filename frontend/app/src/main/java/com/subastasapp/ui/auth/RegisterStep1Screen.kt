@@ -47,6 +47,7 @@ fun RegisterStep1Screen(
 
     LaunchedEffect(uiState) {
         if (uiState is UiState.Success && (uiState as UiState.Success).data == "Paso 1 completado") {
+            android.widget.Toast.makeText(context, "Datos personales validados correctamente", android.widget.Toast.LENGTH_SHORT).show()
             onNext()
             viewModel.resetState()
         }

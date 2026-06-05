@@ -11,6 +11,10 @@ class AuthRepository(private val api: AuthApiService) {
     
     suspend fun register(request: RegisterRequest) = api.register(request)
 
+    suspend fun registerStep1(request: RegisterStep1Request) = api.registerStep1(request)
+
+    suspend fun registerStep3(request: Any) = api.registerStep3(request)
+
     suspend fun completeRegistration(request: CompleteRegistrationRequest) = api.completeRegistration(request)
     suspend fun forgotPassword(request: ForgotPasswordRequest) = api.forgotPassword(request)
     suspend fun verifyResetCode(request: VerifyCodeRequest) = api.verifyResetCode(request)

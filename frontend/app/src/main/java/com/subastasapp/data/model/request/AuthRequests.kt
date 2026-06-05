@@ -19,6 +19,13 @@ data class CompleteRegistrationRequest(
     val password: String
 )
 
+data class RegisterStep1Request(
+    val nombre: String,
+    val apellido: String,
+    val domicilioLegal: String? = null,
+    val paisOrigen: String? = null
+)
+
 data class ForgotPasswordRequest(
     val email: String
 )

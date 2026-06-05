@@ -12,7 +12,13 @@ interface AuthApiService {
     suspend fun login(@Body request: LoginRequest): Response<AuthResponse>
 
     @POST("auth/register")
-    suspend fun register(@Body request: RegisterRequest): retrofit2.Response<okhttp3.ResponseBody>
+    suspend fun register(@Body request: RegisterRequest): Response<GenericResponse>
+
+    @POST("auth/register/step1")
+    suspend fun registerStep1(@Body request: RegisterStep1Request): Response<GenericResponse>
+
+    @POST("auth/register/step3")
+    suspend fun registerStep3(@Body request: Any): Response<GenericResponse>
 
     @POST("auth/complete-registration")
     suspend fun completeRegistration(@Body request: CompleteRegistrationRequest): Response<AuthResponse>

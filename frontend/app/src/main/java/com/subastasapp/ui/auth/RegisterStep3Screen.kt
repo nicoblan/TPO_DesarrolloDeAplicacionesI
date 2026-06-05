@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -44,6 +45,16 @@ fun RegisterStep3Screen(
 
     LaunchedEffect(Unit) {
         viewModel.loadPaymentMethods()
+    }
+
+    val context = LocalContext.current
+
+    LaunchedEffect(uiState) {
+        if (uiState is UiState.Success && (uiState as UiState.Success).data == "Registro finalizado") {
+            android.widget.Toast.makeText(context, "¡Registro completado con éxito!", android.widget.Toast.LENGTH_LONG).show()
+            onFinish()
+            viewModel.resetState()
+        }
     }
 
     Scaffold(
@@ -76,6 +87,11 @@ fun RegisterStep3Screen(
                     color = Color(0xFF555555),
                     textAlign = TextAlign.Center
                 )
+                
+                if (uiState is UiState.Error) {
+                    Text((uiState as UiState.Error).message, color = Color.Red, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                }
+
                 Spacer(modifier = Modifier.height(24.dp))
 
                 PaymentOptionCard("Cuenta Bancaria", "CBU/CVU para transferencia", Icons.Default.AccountBalance) { showAddDialog = "BANK" }
@@ -115,13 +131,17 @@ fun RegisterStep3Screen(
             item {
                 Spacer(modifier = Modifier.height(40.dp))
                 Button(
-                    onClick = onFinish,
+                    onClick = { viewModel.finishRegistrationStep3() },
                     modifier = Modifier.fillMaxWidth().height(52.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC9A84C)),
                     shape = RoundedCornerShape(50.dp),
-                    enabled = paymentMethods.isNotEmpty()
+                    enabled = paymentMethods.isNotEmpty() && uiState !is UiState.Loading
                 ) {
-                    Text("Terminar registro", color = Color.White, fontWeight = FontWeight.Bold)
+                    if (uiState is UiState.Loading) {
+                        CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
+                    } else {
+                        Text("Terminar registro", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
                 }
                 Spacer(modifier = Modifier.height(32.dp))
             }

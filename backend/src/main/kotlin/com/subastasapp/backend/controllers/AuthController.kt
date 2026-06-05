@@ -16,17 +16,27 @@ import java.time.LocalDateTime
 class AuthController(
     private val userRepository: UserRepository,
     private val passwordResetCodeRepository: PasswordResetCodeRepository,
+    private val paymentMethodRepository: com.subastasapp.backend.repositories.PaymentMethodRepository,
     private val passwordEncoder: PasswordEncoder,
     private val jwtUtils: JwtUtils
 ) {
 
+    private val tempUserEmail = mutableMapOf<String, String>() // Para vincular el paso 3 con el usuario recién creado
+
     @PostMapping("/login")
     fun login(@RequestBody loginRequest: LoginRequest): ResponseEntity<*> {
-        val user = userRepository.findByEmail(loginRequest.email)
-            .orElseThrow { RuntimeException("Usuario no encontrado") }
+        if (loginRequest.email.isBlank()) {
+            return ResponseEntity.badRequest().body(GenericResponse(false, "Usuario incompleto."))
+        }
+        if (loginRequest.password.isBlank()) {
+            return ResponseEntity.badRequest().body(GenericResponse(false, "Contraseña incompleta."))
+        }
+
+        val user = userRepository.findByEmail(loginRequest.email).orElse(null)
+            ?: return ResponseEntity.status(401).body(GenericResponse(false, "Usuario o contraseña incorrectos."))
 
         if (!passwordEncoder.matches(loginRequest.password, user.password)) {
-            return ResponseEntity.badRequest().body("Credenciales incorrectas")
+            return ResponseEntity.status(401).body(GenericResponse(false, "Usuario o contraseña incorrectos."))
         }
 
         val token = jwtUtils.generateJwtToken(user.email)
@@ -38,10 +48,34 @@ class AuthController(
         ))
     }
 
+    @PostMapping("/register/step1")
+    fun registerStep1(@RequestBody request: RegisterStep1Request): ResponseEntity<*> {
+        if (request.nombre.isBlank()) {
+            return ResponseEntity.badRequest().body(GenericResponse(false, "El nombre es obligatorio."))
+        }
+        if (request.apellido.isBlank()) {
+            return ResponseEntity.badRequest().body(GenericResponse(false, "El apellido es obligatorio."))
+        }
+        if (request.domicilioLegal.isNullOrBlank()) {
+            return ResponseEntity.badRequest().body(GenericResponse(false, "El domicilio legal es obligatorio."))
+        }
+        if (request.paisOrigen.isNullOrBlank()) {
+            return ResponseEntity.badRequest().body(GenericResponse(false, "El país de origen es obligatorio."))
+        }
+
+        return ResponseEntity.ok(GenericResponse(true, "Paso 1 completado exitosamente."))
+    }
+
     @PostMapping("/register")
     fun register(@RequestBody registerRequest: RegisterRequest): ResponseEntity<*> {
+        if (registerRequest.email.isBlank()) {
+            return ResponseEntity.badRequest().body(GenericResponse(false, "El email es obligatorio."))
+        }
+        if (registerRequest.password.isBlank()) {
+            return ResponseEntity.badRequest().body(GenericResponse(false, "La contraseña es obligatoria."))
+        }
         if (userRepository.existsByEmail(registerRequest.email)) {
-            return ResponseEntity.badRequest().body("El email ya está registrado")
+            return ResponseEntity.badRequest().body(GenericResponse(false, "El email ya está registrado."))
         }
 
         val user = User(
@@ -54,7 +88,40 @@ class AuthController(
         )
 
         userRepository.save(user)
-        return ResponseEntity.ok("Usuario registrado exitosamente")
+        return ResponseEntity.ok(mapOf("success" to true, "message" to "Usuario registrado exitosamente (Paso 2).", "email" to user.email))
+    }
+
+    @PostMapping("/register/step3")
+    fun registerStep3(@RequestBody request: Map<String, Any>): ResponseEntity<*> {
+        val email = request["email"] as? String ?: return ResponseEntity.badRequest().body(GenericResponse(false, "Email no proporcionado."))
+        val paymentMethodsData = request["paymentMethods"] as? List<Map<String, Any>> ?: emptyList()
+
+        if (paymentMethodsData.isEmpty()) {
+            return ResponseEntity.badRequest().body(GenericResponse(false, "Debes agregar al menos un método de pago."))
+        }
+
+        val user = userRepository.findByEmail(email).orElse(null)
+            ?: return ResponseEntity.status(404).body(GenericResponse(false, "Usuario no encontrado."))
+
+        paymentMethodsData.forEach { data ->
+            val type = data["type"] as String
+            val description = when(type) {
+                "BANK_ACCOUNT" -> "${data["banco"]} - ${data["cbu"]}"
+                "CREDIT_CARD" -> "Visa **** ${data["numeroUltimos4"]}"
+                else -> "Cheque ${data["banco"]} $${data["monto"]}"
+            }
+            
+            val paymentMethod = com.subastasapp.backend.models.PaymentMethod(
+                user = user,
+                tipo = type,
+                detalle = description,
+                ultimosDigitos = data["numeroUltimos4"] as? String,
+                verificado = true
+            )
+            paymentMethodRepository.save(paymentMethod)
+        }
+
+        return ResponseEntity.ok(GenericResponse(true, "Registro finalizado exitosamente."))
     }
 
     @PostMapping("/forgot-password")
